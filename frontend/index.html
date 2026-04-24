@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Web Scraper</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: #f5f5f0;
+      color: #1a1a1a;
+      padding: 40px 20px 80px;
+    }
+    .container { max-width: 680px; margin: 0 auto; }
+    h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 4px; }
+    .subtitle { color: #888; font-size: 0.9rem; margin-bottom: 36px; font-family: 'DM Mono', monospace; }
+    .section { margin-bottom: 20px; }
+    label { display: block; font-size: 0.82rem; font-weight: 500; color: #555; margin-bottom: 6px; }
+    input[type="text"], input[type="number"], textarea {
+      width: 100%; background: #fff; border: 1px solid #ddd; border-radius: 8px;
+      color: #1a1a1a; font-family: 'DM Mono', monospace; font-size: 0.88rem;
+      padding: 10px 14px; outline: none; transition: border-color 0.15s;
+    }
+    input:focus, textarea:focus { border-color: #1a1a1a; }
+    textarea { resize: vertical; min-height: 110px; line-height: 1.7; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .mode-toggle { display: flex; gap: 10px; }
+    .mode-btn {
+      flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px;
+      background: #fff; color: #888; font-family: 'DM Mono', monospace;
+      font-size: 0.8rem; cursor: pointer; transition: all 0.15s;
+    }
+    .mode-btn.active { border-color: #1a1a1a; color: #1a1a1a; background: #f0f0ea; font-weight: 500; }
+    .btn {
+      width: 100%; padding: 13px; background: #1a1a1a; border: none; border-radius: 8px;
+      color: #fff; font-family: 'DM Sans', sans-serif; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; margin-top: 8px; transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.secondary { background: #fff; color: #1a1a1a; border: 1px solid #ddd; }
+    .btn.secondary:hover { background: #f0f0ea; opacity: 1; }
+    .divider { border: none; border-top: 1px solid #e5e5e5; margin: 28px 0; }
+    #progress-section { display: none; }
+    .section-label {
+      font-size: 0.78rem; font-weight: 500; color: #888; margin-bottom: 8px;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .log-box {
+      background: #1a1a1a; border-radius: 8px; padding: 14px 16px;
+      font-family: 'DM Mono', monospace; font-size: 0.78rem; color: #aaa;
+      max-height: 160px; overflow-y: auto; line-height: 1.8;
+    }
+    .log-box .ok  { color: #4caf85; }
+    .log-box .err { color: #e05c5c; }
+    .log-box .inf { color: #5baef0; }
+    .progress-bar { height: 3px; background: #e5e5e5; border-radius: 4px; margin-bottom: 12px; overflow: hidden; }
+    .progress-fill { height: 100%; background: #1a1a1a; border-radius: 4px; transition: width 0.35s ease; width: 0%; }
+    #results-section { display: none; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .metric { background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 14px; text-align: center; }
+    .metric-val { font-size: 1.4rem; font-weight: 600; font-family: 'DM Mono', monospace; }
+    .metric-val.rag { color: #2563eb; }
+    .metric-label { font-size: 0.7rem; color: #999; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .table-wrap { overflow-x: auto; border: 1px solid #e5e5e5; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 0.78rem; }
+    th {
+      padding: 10px 14px; text-align: left; background: #f9f9f7;
+      border-bottom: 1px solid #e5e5e5; color: #555; font-size: 0.72rem;
+      text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
+    }
+    td {
+      padding: 10px 14px; border-bottom: 1px solid #f0f0f0; color: #1a1a1a;
+      max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafaf8; }
+    .dl-row { display: flex; gap: 10px; margin-top: 16px; }
+    .dl-btn {
+      flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px;
+      background: #fff; color: #1a1a1a; font-family: 'DM Mono', monospace;
+      font-size: 0.8rem; cursor: pointer; transition: all 0.15s;
+    }
+    .dl-btn:hover { background: #f5f5f0; border-color: #1a1a1a; }
+    #rag-section { display: none; }
+    .rag-badge {
+      display: inline-block; background: #eff6ff; border: 1px solid #bfdbfe;
+      color: #2563eb; font-family: 'DM Mono', monospace; font-size: 0.72rem;
+      padding: 3px 10px; border-radius: 20px; margin-bottom: 16px;
+    }
+    .answer-box {
+      display: none; background: #fff; border: 1px solid #e5e5e5; border-radius: 8px;
+      padding: 16px; font-size: 0.88rem; line-height: 1.7; color: #1a1a1a; margin-top: 12px;
+    }
+    .answer-meta {
+      font-family: 'DM Mono', monospace; font-size: 0.72rem; color: #999;
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f0f0;
+    }
+    .error-box {
+      display: none; background: #fff5f5; border: 1px solid #f5c0c0; border-radius: 8px;
+      padding: 12px 16px; color: #c0392b; font-family: 'DM Mono', monospace;
+      font-size: 0.82rem; margin-top: 12px;
+    }
+    @media (max-width: 500px) {
+      .row { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .dl-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <h1>AI Web Scraper</h1>
+  <p class="subtitle">Groq · Llama 3.3 70B · ChromaDB RAG</p>
+
+  <div class="section">
+    <label>Website URL</label>
+    <input type="text" id="url" placeholder="https://books.toscrape.com" />
+  </div>
+
+  <div class="section">
+    <label>Fields to extract — one per line</label>
+    <textarea id="fields" placeholder="Book title&#10;Price&#10;Star rating&#10;Availability"></textarea>
+  </div>
+
+  <div class="row section">
+    <div>
+      <label>Max Pages</label>
+      <input type="number" id="max-pages" value="3" min="1" max="20" />
+    </div>
+    <div>
+      <label>Delay (seconds)</label>
+      <input type="number" id="delay" value="1" min="0.5" max="5" step="0.5" />
+    </div>
+  </div>
+
+  <div class="section">
+    <label>Extraction Mode</label>
+    <div class="mode-toggle">
+      <button class="mode-btn active" onclick="setMode('ai', this)">Smart AI</button>
+      <button class="mode-btn" onclick="setMode('rule', this)">Rule-Based</button>
+    </div>
+  </div>
+
+  <button class="btn" id="run-btn" onclick="startScrape()">Start Extraction</button>
+  <div class="error-box" id="error-box"></div>
+
+  <hr class="divider" />
+
+  <div id="progress-section">
+    <div class="section-label">Live Log</div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="log-box" id="log-box"></div>
+    <hr class="divider" />
+  </div>
+
+  <div id="results-section">
+    <div class="section-label">Results</div>
+    <div class="metrics" id="metrics"></div>
+    <div class="table-wrap">
+      <table>
+        <thead id="table-head"></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <div class="dl-row">
+      <button class="dl-btn" onclick="downloadCSV()">Download CSV</button>
+      <button class="dl-btn" onclick="downloadJSON()">Download JSON</button>
+    </div>
+    <hr class="divider" />
+  </div>
+
+  <div id="rag-section">
+    <div class="rag-badge">RAG — Ask your scraped data</div>
+    <div class="section-label">Ask a question about the scraped data</div>
+    <div class="section">
+      <label>Your question</label>
+      <input type="text" id="question" placeholder="What is the cheapest book? What is the highest rated item?" />
+    </div>
+    <button class="btn secondary" id="ask-btn" onclick="askQuestion()">Ask AI</button>
+    <div class="answer-box" id="answer-box">
+      <div id="answer-text"></div>
+      <div class="answer-meta" id="answer-meta"></div>
+    </div>
+    <div class="error-box" id="rag-error-box"></div>
+  </div>
+
+</div>
+
+<script>
+  let currentMode = 'ai';
+  let scrapedData = [];
+
+  function setMode(mode, el) {
+    currentMode = mode;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function log(msg, type = '') {
+    const box = document.getElementById('log-box');
+    const line = document.createElement('div');
+    if (type) line.classList.add(type);
+    line.textContent = `[${new Date().toLocaleTimeString()}]  ${msg}`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setProgress(pct) {
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+
+  async function startScrape() {
+    const url = document.getElementById('url').value.trim();
+    const fields = document.getElementById('fields').value.split('\n').map(f => f.trim()).filter(Boolean);
+    const maxPages = parseInt(document.getElementById('max-pages').value);
+    const delay = parseFloat(document.getElementById('delay').value);
+
+    document.getElementById('error-box').style.display = 'none';
+    if (!url) { showError('Please enter a URL.'); return; }
+    if (!fields.length) { showError('Please enter at least one field.'); return; }
+
+    document.getElementById('run-btn').disabled = true;
+    document.getElementById('progress-section').style.display = 'block';
+    document.getElementById('results-section').style.display = 'none';
+    document.getElementById('rag-section').style.display = 'none';
+    document.getElementById('log-box').innerHTML = '';
+    setProgress(0);
+
+    log(`URL: ${url}`, 'inf');
+    log(`Fields: ${fields.join(', ')}`, 'inf');
+    log('Sending to backend...');
+
+    try {
+      setProgress(15);
+      const res = await fetch('/scrape', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, fields, max_pages: maxPages, delay, mode: currentMode, save_rag: true })
+      });
+      setProgress(80);
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || 'Server error');
+
+      setProgress(100);
+      log(`Pages scraped: ${data.pages_scraped}`, 'ok');
+      log(`Records found: ${data.total}`, 'ok');
+      log(`Stored in RAG: ${data.stored_in_rag} records`, 'ok');
+      log('Done.', 'ok');
+
+      scrapedData = data.records;
+      renderResults(data.records, data.pages_scraped, data.stored_in_rag);
+    } catch (err) {
+      log(`Error: ${err.message}`, 'err');
+      showError(err.message);
+    } finally {
+      document.getElementById('run-btn').disabled = false;
+    }
+  }
+
+  function renderResults(records, pages, ragStored) {
+    if (!records.length) return;
+    const keys = Object.keys(records[0]).filter(k => k !== '_source_page');
+
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric"><div class="metric-val">${records.length}</div><div class="metric-label">Records</div></div>
+      <div class="metric"><div class="metric-val">${keys.length}</div><div class="metric-label">Fields</div></div>
+      <div class="metric"><div class="metric-val">${pages}</div><div class="metric-label">Pages</div></div>
+      <div class="metric"><div class="metric-val rag">${ragStored}</div><div class="metric-label">In RAG</div></div>
+    `;
+
+    document.getElementById('table-head').innerHTML =
+      '<tr>' + keys.map(k => `<th>${k}</th>`).join('') + '</tr>';
+    document.getElementById('table-body').innerHTML = records.slice(0, 100).map(r =>
+      '<tr>' + keys.map(k => `<td title="${r[k] ?? ''}">${r[k] ?? '—'}</td>`).join('') + '</tr>'
+    ).join('');
+
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('rag-section').style.display = 'block';
+    document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  async function askQuestion() {
+    const question = document.getElementById('question').value.trim();
+    document.getElementById('rag-error-box').style.display = 'none';
+    document.getElementById('answer-box').style.display = 'none';
+
+    if (!question) {
+      document.getElementById('rag-error-box').textContent = 'Please enter a question.';
+      document.getElementById('rag-error-box').style.display = 'block';
+      return;
+    }
+
+    const btn = document.getElementById('ask-btn');
+    btn.disabled = true;
+    btn.textContent = 'Thinking...';
+
+    try {
+      const res = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error);
+
+      document.getElementById('answer-text').textContent = data.answer;
+      document.getElementById('answer-meta').textContent =
+        `Context used: ${data.context_used} records  |  Sources: ${data.sources.join(', ')}`;
+      document.getElementById('answer-box').style.display = 'block';
+    } catch (err) {
+      document.getElementById('rag-error-box').textContent = err.message;
+      document.getElementById('rag-error-box').style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Ask AI';
+    }
+  }
+
+  function downloadCSV() {
+    if (!scrapedData.length) return;
+    const keys = Object.keys(scrapedData[0]).filter(k => k !== '_source_page');
+    const csv = [keys.join(','), ...scrapedData.map(r =>
+      keys.map(k => `"${(r[k] ?? '').toString().replace(/"/g, '""')}"`).join(',')
+    )].join('\n');
+    trigger(csv, 'scraped_data.csv', 'text/csv');
+  }
+
+  function downloadJSON() {
+    if (!scrapedData.length) return;
+    trigger(JSON.stringify(scrapedData, null, 2), 'scraped_data.json', 'application/json');
+  }
+
+  function trigger(content, name, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = name;
+    a.click();
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-box');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+</script>
+</body>
+</html>
